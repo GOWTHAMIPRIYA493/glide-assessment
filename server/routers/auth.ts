@@ -6,13 +6,26 @@ import { publicProcedure, router } from "../trpc";
 import { db } from "@/lib/db";
 import { users, sessions } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
+import { encrypt } from "@/lib/crypto";
+import { US_STATES } from "@/lib/constants";
 
 export const authRouter = router({
   signup: publicProcedure
     .input(
       z.object({
-        email: z.string().email().toLowerCase(),
-        password: z.string().min(8),
+        email: z
+          .string()
+          .email("Invalid email address")
+          .regex(/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i, "Invalid email format")
+          .toLowerCase()
+          .transform((val) => val.toLowerCase()),
+        password: z
+          .string()
+          .min(8, "Password must be at least 8 characters")
+          .regex(
+            /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>])[A-Za-z\d!@#$%^&*(),.?":{}|<>]/,
+            "Password must contain uppercase, lowercase, number, and special character"
+          ),
         firstName: z.string().min(1),
         lastName: z.string().min(1),
         phoneNumber: z.string().regex(/^\+?\d{10,15}$/),
@@ -20,7 +33,11 @@ export const authRouter = router({
         ssn: z.string().regex(/^\d{9}$/),
         address: z.string().min(1),
         city: z.string().min(1),
-        state: z.string().length(2).toUpperCase(),
+        state: z
+          .string()
+          .length(2)
+          .toUpperCase()
+          .refine((val) => US_STATES.includes(val), { message: "Invalid US state code" }),
         zipCode: z.string().regex(/^\d{5}$/),
       })
     )
@@ -39,6 +56,7 @@ export const authRouter = router({
       await db.insert(users).values({
         ...input,
         password: hashedPassword,
+        ssn: encrypt(input.ssn), // Encrypt SSN before storing
       });
 
       // Fetch the created user
@@ -58,6 +76,9 @@ export const authRouter = router({
 
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 7);
+
+      // Invalidate any existing sessions for this user
+      await db.delete(sessions).where(eq(sessions.userId, user.id));
 
       await db.insert(sessions).values({
         userId: user.id,
@@ -107,6 +128,9 @@ export const authRouter = router({
 
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 7);
+
+      // Invalidate any existing sessions for this user
+      await db.delete(sessions).where(eq(sessions.userId, user.id));
 
       await db.insert(sessions).values({
         userId: user.id,

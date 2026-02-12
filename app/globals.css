@@ -24,3 +24,45 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Fix dark mode text visibility in inputs */
+input,
+textarea,
+select {
+  background-color: white;
+  color: #1f2937; /* text-gray-800 - always dark text */
+}
+
+@media (prefers-color-scheme: dark) {
+  /* Input elements */
+  input,
+  textarea,
+  select {
+    background-color: #374151; /* gray-700 */
+    color: #f3f4f6; /* gray-100 - light text */
+    border-color: #4b5563; /* gray-600 */
+  }
+  
+  /* Fix all text colors to be visible in dark mode */
+  .text-gray-900 {
+    color: #f3f4f6 !important; /* gray-100 */
+  }
+  
+  .text-gray-700 {
+    color: #e5e7eb !important; /* gray-200 */
+  }
+  
+  .text-gray-500 {
+    color: #9ca3af !important; /* gray-400 */
+  }
+  
+  /* Fix background colors */
+  .bg-white {
+    background-color: #1f2937 !important; /* gray-800 */
+  }
+  
+  .bg-gray-50 {
+    background-color: #111827 !important; /* gray-900 */
+  }
+}
+

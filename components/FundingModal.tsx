@@ -50,8 +50,8 @@ export function FundingModal({ accountId, onClose, onSuccess }: FundingModalProp
       });
 
       onSuccess();
-    } catch (err: any) {
-      setError(err.message || "Failed to fund account");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to fund account");
     }
   };
 
@@ -75,12 +75,16 @@ export function FundingModal({ accountId, onClose, onSuccess }: FundingModalProp
                     message: "Invalid amount format",
                   },
                   min: {
-                    value: 0.0,
+                    value: 0.01,
                     message: "Amount must be at least $0.01",
                   },
                   max: {
                     value: 10000,
                     message: "Amount cannot exceed $10,000",
+                  },
+                  validate: {
+                    noLeadingZeros: (value) =>
+                      !/^0{2,}/.test(value) || "Invalid amount format",
                   },
                 })}
                 type="text"
@@ -113,13 +117,34 @@ export function FundingModal({ accountId, onClose, onSuccess }: FundingModalProp
               {...register("accountNumber", {
                 required: `${fundingType === "card" ? "Card" : "Account"} number is required`,
                 pattern: {
-                  value: fundingType === "card" ? /^\d{16}$/ : /^\d+$/,
-                  message: fundingType === "card" ? "Card number must be 16 digits" : "Invalid account number",
+                  value: fundingType === "card" ? /^\d{13,19}$/ : /^\d+$/,
+                  message: fundingType === "card" ? "Card number must be 13-19 digits" : "Invalid account number",
                 },
                 validate: {
                   validCard: (value) => {
                     if (fundingType !== "card") return true;
-                    return value.startsWith("4") || value.startsWith("5") || "Invalid card number";
+                    
+                    // Luhn algorithm check
+                    const luhnCheck = (num: string): boolean => {
+                      let sum = 0;
+                      let isEven = false;
+                      for (let i = num.length - 1; i >= 0; i--) {
+                        let digit = parseInt(num[i]);
+                        if (isEven) {
+                          digit *= 2;
+                          if (digit > 9) digit -= 9;
+                        }
+                        sum += digit;
+                        isEven = !isEven;
+                      }
+                      return sum % 10 === 0;
+                    };
+                    
+                    if (!luhnCheck(value)) return "Invalid card number";
+                    
+                    // Support Visa, Mastercard (including 2-series), Amex, Discover
+                    const validPrefixes = /^(4|5[1-5]|2(2[2-9]|[3-6]|7[0-1]|720)|3[47]|6011|64[4-9]|65)/;
+                    return validPrefixes.test(value) || "Unsupported card type";
                   },
                 },
               })}
